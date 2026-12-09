@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FleetFlow - Logistics OS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<link rel="stylesheet" href="/static/css/style.css?v=4"></head>
+<body>
+<section id="login" class="login hide">
+  <div class="login-art"><div class="logo">Fleet<b>Flow</b></div>
+    <div><h1>Every shipment, on the map, on time.</h1><p>Plan trips, pick the best route, and watch each vehicle move in real time.</p></div>
+    <div class="demo">Demo logins<br>admin / admin123 &nbsp;·&nbsp; manager / manager123 &nbsp;·&nbsp; dispatcher / dispatcher123</div></div>
+  <div class="login-form"><form id="lf"><h2>Sign in</h2>
+    <div><label>Username</label><input id="lu" value="admin" autocomplete="username"></div>
+    <div><label>Password</label><input id="lp" type="password" value="admin123" autocomplete="current-password"></div>
+    <button class="btn">Sign in</button><div id="le" style="color:var(--red)"></div></form></div>
+</section>
+<div id="shell" class="shell hide">
+  <aside class="side"><div class="logo">Fleet<b>Flow</b></div><small>MAIN MENU</small><nav class="nav" id="nav"></nav>
+    <div class="me"><b id="mn"></b><span id="mr" style="color:#6f819d"></span><br><button class="btn ghost sm" style="margin-top:10px;width:100%" id="out">Sign out</button></div></aside>
+  <main class="main"><div class="top"><div><div class="crumb">FleetFlow Logistics Platform</div><b id="title"></b></div><span class="pill" id="role"></span></div>
+    <div class="page" id="page"></div></main>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="/static/js/chart.umd.js?v=4"></script>
+<script src="/static/js/common.js?v=4"></script><script src="/static/js/app.js?v=4"></script><script src="/static/js/m3.js?v=4"></script>
+</body></html>
