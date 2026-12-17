@@ -3,7 +3,7 @@ import hashlib
 import os
 import sqlite3
 
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fleetflow_m2.db")
+DB_PATH = os.getenv("FLEETFLOW_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fleetflow_m2.db")
 
 
 def hash_pw(password: str) -> str:
@@ -11,8 +11,9 @@ def hash_pw(password: str) -> str:
 
 
 def _conn():
-    c = sqlite3.connect(DB_PATH)
+    c = sqlite3.connect(DB_PATH, timeout=15)   # wait instead of failing when another process writes
     c.row_factory = sqlite3.Row
+    c.execute("PRAGMA journal_mode=WAL")      # readers and writers do not block each other
     return c
 
 

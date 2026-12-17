@@ -31,6 +31,15 @@ SCHEMA = [
     """CREATE TABLE IF NOT EXISTS alerts(id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, severity TEXT, message TEXT,
        vehicle_id INTEGER, ref_key TEXT UNIQUE, is_read INTEGER DEFAULT 0, created_at TEXT)""",
     """CREATE TABLE IF NOT EXISTS job_runs(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, mode TEXT, result TEXT, ran_at TEXT)""",
+    # Milestone 4: indexes for faster queries
+    "CREATE INDEX IF NOT EXISTS idx_ship_status ON shipments(status)",
+    "CREATE INDEX IF NOT EXISTS idx_ship_vehicle ON shipments(vehicle_id)",
+    "CREATE INDEX IF NOT EXISTS idx_trips_ship ON trips(shipment_id)",
+    "CREATE INDEX IF NOT EXISTS idx_trips_driver ON trips(driver_id)",
+    "CREATE INDEX IF NOT EXISTS idx_fuel_vehicle ON fuel_logs(vehicle_id, log_date)",
+    "CREATE INDEX IF NOT EXISTS idx_maint_vehicle ON maintenance(vehicle_id, status)",
+    "CREATE INDEX IF NOT EXISTS idx_alert_read ON alerts(is_read)",
+    "CREATE INDEX IF NOT EXISTS idx_att_driver ON attendance(driver_id, att_date)",
 ]
 now_s = lambda: datetime.now().isoformat(timespec="seconds")
 

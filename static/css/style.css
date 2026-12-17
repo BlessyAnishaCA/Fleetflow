@@ -70,3 +70,15 @@ td select{padding:6px 8px;width:auto}
 .alert{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.alert.read{opacity:.5}.alert b{flex:1;font-weight:600}
 .nbadge{background:var(--red);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px;margin-left:auto}
 .btnrow{display:flex;gap:10px;flex-wrap:wrap}.kpis.small .kpi b{font-size:24px}
+/* Milestone 4: responsive layout */
+.menu{display:none;background:var(--ink);color:#fff;border:0;border-radius:10px;width:40px;height:40px;font-size:20px;cursor:pointer;margin-right:12px}
+.scrim{display:none}
+@media(max-width:900px){
+  .menu{display:inline-block}.top{padding:10px 14px}.top>div:first-child{display:flex;align-items:center}
+  .shell{grid-template-columns:1fr;height:auto;min-height:100vh}.main{overflow:visible}
+  .side{display:none!important;position:fixed;inset:0 auto 0 0;width:270px;z-index:2000}
+  .side.open{display:flex!important}.scrim.open{display:block;position:fixed;inset:0;background:rgba(14,26,43,.55);z-index:1500}
+  .page{padding:18px 14px 40px}.page>h2{font-size:20px}.kpi b{font-size:24px}.map{height:320px}.map.tall{height:380px}
+  .thead{flex-direction:column;align-items:flex-start}.tpage{padding:14px}
+}
+@media(max-width:600px){.row2,.opts,.stats{grid-template-columns:1fr}.charts{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.btnrow .btn{flex:1}}

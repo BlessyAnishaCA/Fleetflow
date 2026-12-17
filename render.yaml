@@ -1,0 +1,7 @@
+# One-click deployment on Render (https://render.com): New > Blueprint > pick this repo.
+services:
+  - type: web
+    name: fleetflow
+    runtime: docker
+    plan: free
+    healthCheckPath: /health

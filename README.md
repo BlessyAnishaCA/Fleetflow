@@ -1,54 +1,53 @@
-# FleetFlow – Logistics OS (Milestones 1 & 2)
+# FleetFlow – Fleet Management & Logistics Tracking Platform
 
-Fleet and shipment tracking web app built with **FastAPI + SQLite + Leaflet**.
+Track shipments live, plan routes, schedule trips and maintenance, manage drivers, and watch fleet analytics, all in one web app.
+Built with **FastAPI, SQLite, Celery/Redis, Leaflet and Chart.js**. Ships with automated tests, a Docker setup and CI.
 
 ## Features
-- Login with roles (admin / manager / dispatcher)
-- Sidebar dashboard with live KPIs and fleet map
-- Shipment management; click a shipment to open its **tracking page in a new tab**
-- Tracking page: route options (shortest / alternative), traffic-aware ETA, save ETA, **live vehicle location** over WebSockets
-- Trip scheduling (shipment + vehicle + driver + time window)
-- Route planner: optimises pickup/delivery order and shows distance saved
-- Fleet, driver and user management
-- GPS simulator (`simulate.py`) and auto-generated API docs at `/docs`
+| Milestone | Features |
+|---|---|
+| 1 | Login with roles (admin / manager / dispatcher), dashboard, vehicle registration, driver and user management |
+| 2 | Shipments, tracking page in a new tab, route options, traffic-aware ETA, live GPS over WebSocket, trip scheduling, route optimisation |
+| 3 | Maintenance scheduling and health scores, driver assignment and attendance, alerts, fuel analytics, analytics dashboards, CSV reports, Celery background jobs |
+| 4 | 31 automated tests, GitHub Actions CI, Docker and Docker Compose, one-click cloud deploy (Render), mobile-friendly UI, gzip, database indexes, health check, system monitoring page, load test |
 
-## Milestone 3 features
-- **Maintenance:** schedule services (oil change, tires, engine, brakes, inspection), start/complete them, service history and a vehicle health score
-- **Driver assignment:** assign drivers to vehicles, mark attendance, activity log and performance score
-- **Alerts:** automatic maintenance due/overdue, delayed shipment and driver assignment alerts (bell badge in the sidebar)
-- **Analytics:** fleet utilization, delivery completion, route and traffic usage, maintenance cost, driver scores
-- **Fuel monitoring:** fill-up log, km per litre, cost per km, weekly consumption charts
-- **Reports:** CSV downloads (open in Excel) for fleet utilization, fuel, maintenance, drivers and deliveries
-- **Background jobs:** `app/jobs.py` holds the jobs, `app/celery_app.py` runs them with Celery + Redis. Without Redis a built-in scheduler runs the same jobs every 60 seconds.
+Demo logins: `admin / admin123`, `manager / manager123`, `dispatcher / dispatcher123`.
 
-### Optional: run with Celery (needs Redis)
-```
-docker run -p 6379:6379 redis            # or install Redis / Memurai on Windows
-set FLEETFLOW_USE_CELERY=1                # PowerShell: $env:FLEETFLOW_USE_CELERY="1"
-uvicorn app.main:app --reload --reload-dir app
-celery -A app.celery_app worker --pool=solo --loglevel=info
-celery -A app.celery_app beat --loglevel=info
-```
-
-## Run it (Windows)
+## Run locally (Windows)
 ```
 python -m venv venv
 venv\Scripts\activate
 pip install -r requirements.txt
 uvicorn app.main:app --reload --reload-dir app
 ```
-Open http://127.0.0.1:8000 – login `admin / admin123` (also `manager / manager123`, `dispatcher / dispatcher123`).
+Open http://127.0.0.1:8000. For moving vehicles, run `python simulate.py` in a second terminal (venv activated).
 
-In a second terminal (activate the venv first):
+## Run the tests
 ```
-python simulate.py
+pip install -r requirements-dev.txt
+pytest -q
 ```
 
-## Demo steps
-1. Shipments → create a shipment with a vehicle → set status to **In Transit**.
-2. Click the shipment row → tracking opens in a new tab.
-3. With `simulate.py` running, the truck moves and progress increases.
-4. Route Planner → choose a vehicle → **Optimize route**.
-5. Open `/docs` to test every API endpoint.
+## Run with Docker (full stack: app + Redis + Celery worker + beat)
+```
+docker compose up --build
+docker compose --profile sim up        # optional: also start the GPS simulator
+```
 
-To reset demo data: stop the server and delete `fleetflow_m2.db`.
+## Deploy to the cloud
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md). Short version: push to GitHub, then on Render choose **New > Blueprint** and select this repo.
+
+## Load test
+```
+python scripts/load_test.py http://127.0.0.1:8000 20 24
+```
+
+## Project layout
+```
+app/        main.py (API) · m3.py (maintenance, drivers, fuel, analytics) · m4.py (health, monitoring)
+            jobs.py + celery_app.py (background jobs) · db.py · geo.py
+static/     index.html, tracking.html, css/, js/ (app.js, m3.js, m4.js, tracking.js)
+tests/      automated tests        scripts/  load test        docs/  documentation
+Dockerfile · docker-compose.yml · render.yaml · .github/workflows/ci.yml
+```
+Full documentation: [docs/DOCUMENTATION.md](docs/DOCUMENTATION.md)

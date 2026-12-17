@@ -1,10 +1,11 @@
 """Live GPS simulator. Moves every 'In Transit' vehicle along its route.
 Run in a second terminal:  python simulate.py"""
 import json
+import os
 import time
 import urllib.request
 
-BASE = "http://127.0.0.1:8000"
+BASE = os.getenv("FLEETFLOW_URL", "http://127.0.0.1:8000")
 STEP = 2.0      # % of the route per tick
 DELAY = 2.0     # seconds between ticks
 

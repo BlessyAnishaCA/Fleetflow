@@ -4,7 +4,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<link rel="stylesheet" href="/static/css/style.css?v=4"></head>
+<link rel="stylesheet" href="/static/css/style.css?v=5"></head>
 <body>
 <section id="login" class="login hide">
   <div class="login-art"><div class="logo">Fleet<b>Flow</b></div>
@@ -16,12 +16,13 @@
     <button class="btn">Sign in</button><div id="le" style="color:var(--red)"></div></form></div>
 </section>
 <div id="shell" class="shell hide">
-  <aside class="side"><div class="logo">Fleet<b>Flow</b></div><small>MAIN MENU</small><nav class="nav" id="nav"></nav>
+  <div class="scrim" id="scrim"></div>
+  <aside class="side" id="side"><div class="logo">Fleet<b>Flow</b></div><small>MAIN MENU</small><nav class="nav" id="nav"></nav>
     <div class="me"><b id="mn"></b><span id="mr" style="color:#6f819d"></span><br><button class="btn ghost sm" style="margin-top:10px;width:100%" id="out">Sign out</button></div></aside>
-  <main class="main"><div class="top"><div><div class="crumb">FleetFlow Logistics Platform</div><b id="title"></b></div><span class="pill" id="role"></span></div>
+  <main class="main"><div class="top"><div><button class="menu" id="menu" aria-label="Menu">☰</button><div><div class="crumb">FleetFlow Logistics Platform</div><b id="title"></b></div></div><span class="pill" id="role"></span></div>
     <div class="page" id="page"></div></main>
 </div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="/static/js/chart.umd.js?v=4"></script>
-<script src="/static/js/common.js?v=4"></script><script src="/static/js/app.js?v=4"></script><script src="/static/js/m3.js?v=4"></script>
+<script src="/static/js/chart.umd.js?v=5"></script>
+<script src="/static/js/common.js?v=5"></script><script src="/static/js/app.js?v=5"></script><script src="/static/js/m3.js?v=5"></script><script src="/static/js/m4.js?v=5"></script>
 </body></html>

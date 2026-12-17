@@ -498,3 +498,7 @@ def track_page(sid: int):
 from . import m3  # noqa: E402
 
 app.include_router(m3.router)
+
+from . import m4  # noqa: E402
+
+m4.install(app)

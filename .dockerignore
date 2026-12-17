@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+fleetflow*.db*
+.git/
+.github/
+tests/
+docs/
+*.zip
+.vscode/

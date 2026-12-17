@@ -2,12 +2,13 @@ const NAV = [["dashboard", "Dashboard", "▦"], ["shipments", "Shipments", "📦
   ["planner", "Route Planner", "🧭"], ["live", "Live GPS Tracking", "📍"], ["fleet", "Fleet Management", "🚚"],
   ["drivers", "Driver Management", "🧑‍✈️"],
   ["maintenance", "Maintenance", "🛠"], ["driverops", "Driver Assignment", "🪪"], ["fuel", "Fuel Monitoring", "⛽"], ["analytics", "Analytics", "📊"],
-  ["alerts", "Alerts", "🔔"], ["reports", "Reports & Jobs", "🗂"], ["users", "User Management", "👥", ["admin"]]];
+  ["alerts", "Alerts", "🔔"], ["reports", "Reports & Jobs", "🗂"], ["system", "System Monitoring", "🖥", ["admin", "manager"]], ["users", "User Management", "👥", ["admin"]]];
 let user, meta, timers = [], sock, map;
 const $ = id => document.getElementById(id);
 const openTrack = id => window.open("/track/" + id, "_blank");   // new tab with full shipment details
 
 /* ---------- boot + login ---------- */
+function closeMenu() { $("side").classList.remove("open"); $("scrim").classList.remove("open"); }
 async function boot() {
   if (!tok()) { $("login").classList.remove("hide"); return; }
   try { user = await api("/api/me"); meta = await api("/api/meta"); } catch { return; }
@@ -15,7 +16,9 @@ async function boot() {
   $("mn").textContent = user.full_name; $("mr").textContent = user.role; $("role").textContent = user.role;
   $("nav").innerHTML = NAV.filter(n => !n[3] || n[3].includes(user.role))
     .map(n => `<a data-p="${n[0]}"><span>${n[2]}</span>${n[1]}</a>`).join("");
-  $("nav").onclick = e => { const a = e.target.closest("a"); if (a) location.hash = a.dataset.p; };
+  $("nav").onclick = e => { const a = e.target.closest("a"); if (a) { location.hash = a.dataset.p; closeMenu(); } };
+  $("menu").onclick = () => { $("side").classList.toggle("open"); $("scrim").classList.toggle("open"); };
+  $("scrim").onclick = closeMenu;
   window.onhashchange = route; route();
 }
 $("lf").onsubmit = async e => {
@@ -36,7 +39,7 @@ function route() {
   const item = NAV.find(n => n[0] === p) || NAV[0];
   document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("on", a.dataset.p === item[0]));
   $("title").textContent = item[1];
-  const pages = { dashboard, shipments, trips, planner, live, fleet, drivers, users, maintenance, driverops, fuel, analytics, alerts, reports };
+  const pages = { dashboard, shipments, trips, planner, live, fleet, drivers, users, maintenance, driverops, fuel, analytics, alerts, reports, system };
   pages[item[0]]($("page")).catch(e => toast(e.message, true));
 }
 const opts = (arr, f) => arr.map(f).join("");
