@@ -9,9 +9,11 @@ Built with **FastAPI, SQLite, Celery/Redis, Leaflet and Chart.js**. Ships with a
 | 1 | Login with roles (admin / manager / dispatcher), dashboard, vehicle registration, driver and user management |
 | 2 | Shipments, tracking page in a new tab, route options, traffic-aware ETA, live GPS over WebSocket, trip scheduling, route optimisation |
 | 3 | Maintenance scheduling and health scores, driver assignment and attendance, alerts, fuel analytics, analytics dashboards, CSV reports, Celery background jobs |
-| 4 | 31 automated tests, GitHub Actions CI, Docker and Docker Compose, one-click cloud deploy (Render), mobile-friendly UI, gzip, database indexes, health check, system monitoring page, load test |
+| 5 | Four roles incl. Driver portal, profile / settings / password management, Delayed status, Fastest / Traffic Avoidance / Fuel Efficient routes, route recalculation, shipment history, notifications (in-app, email, SMS, push), inspections, fuel type and assigned driver on vehicles, ETA analytics, three dashboards, PDF and Excel export |
+| 4 | 80+ automated tests, GitHub Actions CI, Docker and Docker Compose, one-click cloud deploy (Render), mobile-friendly UI, gzip, database indexes, health check, system monitoring page, load test |
 
-Demo logins: `admin / admin123`, `manager / manager123`, `dispatcher / dispatcher123`.
+Demo logins: `admin / admin123` (Administrator), `manager / manager123` (Fleet Manager), `dispatcher / dispatcher123` (Dispatcher),
+`rajesh / driver123` (Driver; also suresh, anita, imran). Each role sees only its own pages: see [docs/REQUIREMENTS_COVERAGE.md](docs/REQUIREMENTS_COVERAGE.md).
 
 ## Run locally (Windows)
 ```

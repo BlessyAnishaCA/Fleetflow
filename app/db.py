@@ -1,13 +1,27 @@
 """Tiny SQLite helper (standard library only, so nothing extra to install)."""
 import hashlib
 import os
+import secrets
 import sqlite3
 
 DB_PATH = os.getenv("FLEETFLOW_DB") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fleetflow_m2.db")
 
 
-def hash_pw(password: str) -> str:
+def _legacy(password: str) -> str:
     return hashlib.sha256(("fleetflow$" + password).encode()).hexdigest()
+
+
+def hash_pw(password: str) -> str:
+    """Salted PBKDF2-SHA256 (100,000 rounds)."""
+    salt = secrets.token_hex(8)
+    return f"pbkdf2${salt}${hashlib.pbkdf2_hmac('sha256', password.encode(), salt.encode(), 100_000).hex()}"
+
+
+def verify_pw(password: str, stored: str) -> bool:
+    if stored and stored.startswith("pbkdf2$"):
+        _, salt, digest = stored.split("$")
+        return secrets.compare_digest(hashlib.pbkdf2_hmac("sha256", password.encode(), salt.encode(), 100_000).hex(), digest)
+    return secrets.compare_digest(_legacy(password), stored or "")   # accounts created by older versions
 
 
 def _conn():

@@ -1,8 +1,13 @@
-const NAV = [["dashboard", "Dashboard", "▦"], ["shipments", "Shipments", "📦"], ["trips", "Trip Scheduling", "🗓"],
-  ["planner", "Route Planner", "🧭"], ["live", "Live GPS Tracking", "📍"], ["fleet", "Fleet Management", "🚚"],
-  ["drivers", "Driver Management", "🧑‍✈️"],
-  ["maintenance", "Maintenance", "🛠"], ["driverops", "Driver Assignment", "🪪"], ["fuel", "Fuel Monitoring", "⛽"], ["analytics", "Analytics", "📊"],
-  ["alerts", "Alerts", "🔔"], ["reports", "Reports & Jobs", "🗂"], ["system", "System Monitoring", "🖥", ["admin", "manager"]], ["users", "User Management", "👥", ["admin"]]];
+const STAFF = ["admin", "manager", "dispatcher"], MGR = ["admin", "manager"], DRV = ["driver"];
+// 4th item = roles that see the page (mirrors app/rbac.py; the server enforces it too)
+const NAV = [["me", "My Dashboard", "🏠", DRV],
+  ["dashboard", "Dashboard", "▦", STAFF], ["shipments", "Shipments", "📦", STAFF], ["trips", "Trip Scheduling", "🗓", STAFF],
+  ["planner", "Route Planner", "🧭", STAFF], ["live", "Live GPS Tracking", "📍", STAFF], ["fleet", "Fleet Management", "🚚", STAFF],
+  ["drivers", "Driver Management", "🧑‍✈️", STAFF], ["maintenance", "Maintenance", "🛠", STAFF], ["inspections", "Inspections", "✅", STAFF],
+  ["driverops", "Driver Assignment", "🪪", STAFF], ["fuel", "Fuel Monitoring", "⛽", STAFF], ["analytics", "Analytics", "📊", STAFF],
+  ["alerts", "Alerts", "🔔", STAFF], ["reports", "Reports & Jobs", "🗂", STAFF], ["system", "System Monitoring", "🖥", MGR],
+  ["users", "User Management", "👥", ["admin"]],
+  ["notifications", "Notifications", "📨"], ["profile", "My Profile", "👤"], ["settings", "Account Settings", "⚙️"]];
 let user, meta, timers = [], sock, map;
 const $ = id => document.getElementById(id);
 const openTrack = id => window.open("/track/" + id, "_blank");   // new tab with full shipment details
@@ -13,7 +18,7 @@ async function boot() {
   if (!tok()) { $("login").classList.remove("hide"); return; }
   try { user = await api("/api/me"); meta = await api("/api/meta"); } catch { return; }
   $("login").classList.add("hide"); $("shell").classList.remove("hide");
-  $("mn").textContent = user.full_name; $("mr").textContent = user.role; $("role").textContent = user.role;
+  $("mn").textContent = user.full_name; $("mr").textContent = ROLE_LABEL[user.role]; $("role").textContent = ROLE_LABEL[user.role];
   $("nav").innerHTML = NAV.filter(n => !n[3] || n[3].includes(user.role))
     .map(n => `<a data-p="${n[0]}"><span>${n[2]}</span>${n[1]}</a>`).join("");
   $("nav").onclick = e => { const a = e.target.closest("a"); if (a) { location.hash = a.dataset.p; closeMenu(); } };
@@ -29,17 +34,18 @@ $("lf").onsubmit = async e => {
   if (!r.ok) { $("le").textContent = d.detail; return; }
   localStorage.setItem("ff_token", d.token); location.reload();
 };
-$("out").onclick = () => { localStorage.removeItem("ff_token"); location.reload(); };
+$("out").onclick = async () => { try { await api("/api/logout", "POST"); } catch { } localStorage.removeItem("ff_token"); location.reload(); };
 
 function route() {
   timers.forEach(clearInterval); timers = [];
   if (sock) { sock.close(); sock = null; }
   if (map) { map.remove(); map = null; }
-  const p = (location.hash.slice(1) || "dashboard");
-  const item = NAV.find(n => n[0] === p) || NAV[0];
+  const vis = NAV.filter(n => !n[3] || n[3].includes(user.role));
+  const p = location.hash.slice(1) || vis[0][0];
+  const item = vis.find(n => n[0] === p) || vis[0];
   document.querySelectorAll(".nav a").forEach(a => a.classList.toggle("on", a.dataset.p === item[0]));
   $("title").textContent = item[1];
-  const pages = { dashboard, shipments, trips, planner, live, fleet, drivers, users, maintenance, driverops, fuel, analytics, alerts, reports, system };
+  const pages = { dashboard, shipments, trips, planner, live, fleet, drivers, users, maintenance, driverops, fuel, analytics, alerts, reports, system, me, inspections, notifications, profile, settings };
   pages[item[0]]($("page")).catch(e => toast(e.message, true));
 }
 const opts = (arr, f) => arr.map(f).join("");
@@ -58,7 +64,7 @@ async function dashboard(el) {
   wireRows(el); map = newMap("map");
   const markers = {};
   const draw = async () => {
-    (await api("/api/shipments?status=In%20Transit")).forEach(s => {
+    (await api("/api/shipments?status=In%20Transit,Delayed")).forEach(s => {
       const ll = [s.lat, s.lng];
       if (markers[s.id]) markers[s.id].setLatLng(ll);
       else markers[s.id] = L.marker(ll, { icon: truckIcon() }).addTo(map).bindTooltip(`#${s.id} ${s.vehicle}`).on("click", () => openTrack(s.id));
@@ -68,7 +74,7 @@ async function dashboard(el) {
 }
 
 /* ---------- shipments ---------- */
-const NEXT = { Created: ["Cancelled"], Assigned: ["In Transit", "Cancelled"], "In Transit": ["Delivered", "Cancelled"], Delivered: [], Cancelled: [] };
+const NEXT = { Created: ["Cancelled"], Assigned: ["In Transit", "Cancelled"], "In Transit": ["Delivered", "Delayed", "Cancelled"], Delayed: ["In Transit", "Delivered", "Cancelled"], Delivered: [], Cancelled: [] };
 async function shipments(el) {
   const [ships, vehicles] = await Promise.all([api("/api/shipments"), api("/api/vehicles")]);
   const loc = opts(meta.locations, l => `<option>${l}</option>`);
@@ -154,13 +160,13 @@ async function live(el) {
   map = newMap("map"); const mk = {}, info = {};
   const upd = s => {
     info[s.id] = s; const ll = [s.lat, s.lng];
-    if (s.status !== "In Transit") { if (mk[s.id]) { mk[s.id].remove(); delete mk[s.id]; } delete info[s.id]; }
+    if (!["In Transit", "Delayed"].includes(s.status)) { if (mk[s.id]) { mk[s.id].remove(); delete mk[s.id]; } delete info[s.id]; }
     else if (mk[s.id]) mk[s.id].setLatLng(ll);
     else mk[s.id] = L.marker(ll, { icon: truckIcon() }).addTo(map).on("click", () => openTrack(s.id));
     $("lst").innerHTML = Object.values(info).map(i => `<div class="stop" style="cursor:pointer" onclick="openTrack(${i.id})"><div style="flex:1"><b>#${i.id} · ${esc(i.vehicle)}</b><br><small>${esc(i.origin)} → ${esc(i.destination)}</small>
       <div class="bar" style="margin-top:6px"><i style="width:${i.progress}%"></i></div></div><b>${Math.round(i.progress)}%</b></div>`).join("") || '<div class="empty">No vehicles moving. Start a shipment first.</div>';
   };
-  (await api("/api/shipments?status=In%20Transit")).forEach(upd); if (!Object.keys(info).length) upd({ id: 0, status: "x" });
+  (await api("/api/shipments?status=In%20Transit,Delayed")).forEach(upd); if (!Object.keys(info).length) upd({ id: 0, status: "x" });
   sock = new WebSocket(wsUrl(0));
   sock.onopen = () => { $("wd").classList.add("on"); $("wt").textContent = "WebSocket connected · simulated GPS. "; };
   sock.onclose = () => { if ($("wd")) { $("wd").classList.remove("on"); $("wt").textContent = "Disconnected. "; } };
@@ -182,9 +188,9 @@ async function drivers(el) {
   const d = await api("/api/drivers");
   el.innerHTML = `<h2>Driver management</h2><p class="sub">Drivers available for trips.</p><div class="grid3"><div class="card"><h3>Drivers</h3><div class="tbl"><table>
   <tr><th>Name</th><th>Phone</th><th>Licence</th><th>Status</th></tr>${d.map(x => `<tr><td><b>${esc(x.name)}</b></td><td>${esc(x.phone)}</td><td>${esc(x.license_no)}</td><td>${badge(x.status)}</td></tr>`).join("")}</table></div></div>
-  <div class="card"><h3>Add a driver</h3><form id="df"><label>Name</label><input name="name" required><label>Phone</label><input name="phone" required><label>Licence number</label><input name="license_no" required>
-  <button class="btn full">Add driver</button></form></div></div>`;
-  $("df").onsubmit = async e => { e.preventDefault();
+  ${["admin", "manager"].includes(user.role) ? `<div class="card"><h3>Add a driver</h3><form id="df"><label>Name</label><input name="name" required><label>Phone</label><input name="phone" required><label>Licence number</label><input name="license_no" required>
+  <button class="btn full">Add driver</button></form></div>` : ""}</div>`;
+  if ($("df")) $("df").onsubmit = async e => { e.preventDefault();
     try { await api("/api/drivers", "POST", Object.fromEntries(new FormData(e.target))); toast("Driver added"); drivers(el); } catch (er) { toast(er.message, true); } };
 }
 async function users(el) {

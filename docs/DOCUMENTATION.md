@@ -48,7 +48,7 @@ users, vehicles, drivers, shipments, trips (Milestones 1–2); maintenance, fuel
 Interactive documentation is generated automatically at `/docs`. Main groups: `/api/login`, `/api/shipments`, `/api/trips`, `/api/vehicles`, `/api/drivers`, `/api/users`, `/api/maintenance`, `/api/fuel`, `/api/driver-ops`, `/api/driver-assignments`, `/api/attendance`, `/api/alerts`, `/api/jobs`, `/api/analytics`, `/api/reports/{kind}.csv`, `/api/system`, `/health`, `/ws/tracking/{id}`.
 
 ## 7. Testing and validation
-- 31 automated tests (`pytest`) cover login and roles, shipment lifecycle, route options, ETA with traffic, trip rules, route optimisation order, WebSocket updates, maintenance rules, driver assignment, fuel maths, alert de-duplication, analytics, reports, system endpoint, security headers and response time.
+- 81 automated tests (`pytest`) cover login and roles, shipment lifecycle, route options, ETA with traffic, trip rules, route optimisation order, WebSocket updates, maintenance rules, driver assignment, fuel maths, alert de-duplication, analytics, reports, system endpoint, security headers and response time.
 - Tests run on a temporary database, so real data is never touched.
 - GitHub Actions runs the tests and a Docker build on every push.
 - `scripts/load_test.py` simulates many concurrent users. Sample result on a development laptop: 20 users, 560 requests, 0 errors, average 66 ms, 95th percentile 135 ms.
@@ -64,3 +64,10 @@ See `DEPLOYMENT.md`. Container image: `Dockerfile`. Full stack: `docker-compose.
 - SQLite is used for simplicity; PostgreSQL is recommended for production scale.
 - Login uses simple tokens and SHA-256 hashing; production should use JWT with expiry and bcrypt.
 - Email, SMS and push notifications are not implemented (in-app alerts only). PDF/Excel export is not implemented (CSV only).
+
+## 11. Roles, security and notifications (final milestone)
+- **Roles:** Administrator, Fleet Manager, Dispatcher, Driver. One rule table (`app/rbac.py`) decides which role may call which API; the browser menu mirrors it. See `REQUIREMENTS_COVERAGE.md` for the full matrix.
+- **Drivers** log in to a personal dashboard (own vehicle, own shipments, check-in, fuel, pre-trip inspection). The server blocks them from every other API and from other drivers' shipments.
+- **Passwords** are salted PBKDF2-SHA256; users change their own password, the Administrator can reset it; sessions expire after 12 hours.
+- **History and notifications** use an outbox pattern: database triggers record every status, route, assignment and alert change; `app/notify.py` turns those events into notifications for the right roles and channels. Email and SMS need SMTP / Twilio settings, otherwise they run in demo mode.
+- **Delays:** a job marks In Transit shipments past their ETA as Delayed, recalculates the best route for current traffic, and raises an alert.

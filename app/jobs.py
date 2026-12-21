@@ -3,7 +3,9 @@ Celery workers (when FLEETFLOW_USE_CELERY=1) or by the built-in scheduler."""
 import json
 from datetime import date, datetime
 
-from . import db
+from datetime import timedelta
+
+from . import db, geo, notify
 
 
 def add_alert(kind, severity, message, key, vehicle_id=None):
@@ -30,13 +32,31 @@ def check_maintenance():
     return {"checked": len(rows), "alerts_created": created}
 
 
+def recalculate_route(sid, reason="manual"):
+    """Pick the route with the least time left under the current traffic and refresh the ETA."""
+    s = db.query("SELECT * FROM shipments WHERE id=?", (sid,), one=True)
+    extra = geo.TRAFFIC[s["traffic"]]["extra"]
+    left = 1 - (s["progress"] or 0) / 100
+
+    def minutes(o):
+        return o["duration_min"] * (1 + extra * o["traffic_sensitivity"]) * left
+
+    best = min(geo.route_options(s["origin"], s["destination"]), key=minutes)
+    eta = (datetime.now() + timedelta(minutes=minutes(best))).isoformat(timespec="seconds")
+    db.execute("UPDATE shipments SET route_choice=?, eta=? WHERE id=?", (best["key"], eta, sid))
+    return {"route": best["key"], "eta": eta, "changed": best["key"] != s["route_choice"], "reason": reason}
+
+
 def check_delays():
+    """In Transit shipments past their ETA become Delayed, get a new route/ETA and raise an alert."""
     now, created = datetime.now(), 0
     rows = db.query("SELECT * FROM shipments WHERE status='In Transit' AND eta IS NOT NULL")
     for s in rows:
         if datetime.fromisoformat(s["eta"]) < now:
-            created += add_alert("Shipment", "high", f"Shipment #{s['id']} ({s['origin']} → {s['destination']}) is past its ETA",
-                                 f"sd:{s['id']}", s["vehicle_id"])
+            db.execute("UPDATE shipments SET status='Delayed' WHERE id=?", (s["id"],))
+            r = recalculate_route(s["id"], "delay")
+            created += add_alert("Shipment", "high", f"Shipment #{s['id']} ({s['origin']} → {s['destination']}) is delayed. "
+                                 f"Route recalculated ({r['route']}), new ETA {r['eta'][:16].replace('T', ' ')}", f"sd:{s['id']}", s["vehicle_id"])
     return {"checked": len(rows), "alerts_created": created}
 
 
@@ -54,6 +74,7 @@ JOBS = {
     "maintenance_check": (check_maintenance, "Scans the maintenance schedule and raises due / overdue alerts"),
     "delay_check": (check_delays, "Finds In Transit shipments that are past their ETA and raises alerts"),
     "daily_report": (daily_report, "Builds the daily operations summary"),
+    "notification_dispatch": (notify.dispatch, "Sends queued notifications (in-app, email, SMS, push)"),
 }
 
 

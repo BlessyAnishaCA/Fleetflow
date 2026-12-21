@@ -367,7 +367,7 @@ def analytics(user=Depends(current_user)):
     by_status = {}
     for v in vs:
         by_status[v["status"]] = by_status.get(v["status"], 0) + 1
-    busy = db.query("SELECT COUNT(DISTINCT vehicle_id) n FROM shipments WHERE status IN ('Assigned','In Transit') AND vehicle_id IS NOT NULL", one=True)["n"]
+    busy = db.query("SELECT COUNT(DISTINCT vehicle_id) n FROM shipments WHERE status IN ('Assigned','In Transit','Delayed') AND vehicle_id IS NOT NULL", one=True)["n"]
     ships = db.query("SELECT * FROM shipments")
     sh = {}
     for s in ships:
@@ -400,8 +400,7 @@ def csv_response(name, rows):
     return Response(buf.getvalue(), media_type="text/csv", headers={"Content-Disposition": f"attachment; filename={name}.csv"})
 
 
-@router.get("/api/reports/{kind}.csv")
-def report(kind: str, user=Depends(current_user)):
+def report_rows(kind):
     if kind == "fuel":
         rows = [{"vehicle": r["reg_no"], "total_litres": r["litres"], "total_cost": r["cost"], "km_driven": r["km"],
                  "km_per_litre": r["km_per_l"], "cost_per_km": r["cost_per_km"]} for r in fuel_stats()["per_vehicle"]]
@@ -417,6 +416,14 @@ def report(kind: str, user=Depends(current_user)):
     elif kind == "deliveries":
         rows = [{"id": s["id"], "customer": s["customer"], "origin": s["origin"], "destination": s["destination"],
                  "status": s["status"], "eta": s["eta"], "traffic": s["traffic"]} for s in db.query("SELECT * FROM shipments ORDER BY id")]
+    elif kind == "shipment_history":
+        rows = db.query("""SELECT h.shipment_id AS shipment, s.customer, h.status, h.note, h.created_at AS time
+                           FROM shipment_history h JOIN shipments s ON s.id=h.shipment_id ORDER BY h.shipment_id, h.id""")
     else:
         raise HTTPException(404, "Unknown report")
-    return csv_response(f"fleetflow_{kind}", rows)
+    return rows
+
+
+@router.get("/api/reports/{kind}.csv")
+def report(kind: str, user=Depends(current_user)):
+    return csv_response(f"fleetflow_{kind}", report_rows(kind))

@@ -40,7 +40,7 @@ def test_alert_read_flow(client, admin):
 
 def test_jobs_listing_and_permissions(client, admin, dispatcher):
     j = client.get("/api/jobs", headers=admin).json()
-    assert {x["name"] for x in j["jobs"]} == {"maintenance_check", "delay_check", "daily_report"}
+    assert {x["name"] for x in j["jobs"]} == {"maintenance_check", "delay_check", "daily_report", "notification_dispatch"}
     assert client.post("/api/jobs/daily_report/run", headers=dispatcher).status_code == 403
     assert client.post("/api/jobs/unknown/run", headers=admin).status_code == 404
     assert "date" in client.post("/api/jobs/daily_report/run", headers=admin).json()
@@ -111,5 +111,5 @@ def test_api_response_time(client, admin):
 
 
 def test_pages_are_served(client):
-    for path in ("/", "/track/1", "/static/js/app.js", "/static/js/m3.js", "/static/js/m4.js", "/static/css/style.css"):
+    for path in ("/", "/track/1", "/static/js/app.js", "/static/js/m3.js", "/static/js/m4.js", "/static/js/m5.js", "/static/css/style.css"):
         assert client.get(path).status_code == 200, path

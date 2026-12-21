@@ -26,3 +26,5 @@ function newMap(id) {
   return m;
 }
 const toLocalInput = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+
+const ROLE_LABEL = { admin: "Administrator", manager: "Fleet Manager", dispatcher: "Dispatcher", driver: "Driver" };

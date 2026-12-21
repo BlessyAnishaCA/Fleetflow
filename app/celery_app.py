@@ -16,6 +16,7 @@ celery.conf.timezone = "Asia/Kolkata"
 celery.conf.beat_schedule = {
     "maintenance-check": {"task": "fleetflow.run_job", "schedule": 300.0, "args": ["maintenance_check"]},
     "delay-check": {"task": "fleetflow.run_job", "schedule": 120.0, "args": ["delay_check"]},
+    "notification-dispatch": {"task": "fleetflow.run_job", "schedule": 60.0, "args": ["notification_dispatch"]},
     "daily-report": {"task": "fleetflow.run_job", "schedule": crontab(hour=8, minute=0), "args": ["daily_report"]},
 }
 

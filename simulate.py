@@ -23,7 +23,7 @@ token = call("/api/login", {"username": "admin", "password": "admin123"})["token
 print("Simulator logged in. Press Ctrl+C to stop.")
 while True:
     try:
-        moving = call("/api/shipments?status=In%20Transit", token=token)
+        moving = call("/api/shipments?status=In%20Transit,Delayed", token=token)
         if not moving:
             print("No In Transit shipments - press Start on a shipment in the browser.")
         for s in moving:

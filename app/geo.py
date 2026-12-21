@@ -44,15 +44,30 @@ def _path(a, b, bow, n=60):
     return pts
 
 
+TRAFFIC = {
+    "normal": {"label": "Normal Traffic", "extra": 0.0},
+    "moderate": {"label": "Moderate Traffic", "extra": 0.2},
+    "heavy": {"label": "Heavy Traffic", "extra": 0.45},
+    "accident": {"label": "Accident / Road Block", "extra": 0.7},
+}
+# key, name, road factor, average km/h, how much traffic slows it (1 = fully), km per litre, curve of drawn path
+ROUTE_TYPES = [
+    ("shortest", "Shortest Route", 1.18, 80, 1.0, 10.0, 0.03),
+    ("fastest", "Fastest Route", 1.24, 95, 1.0, 8.5, -0.06),
+    ("avoid", "Traffic Avoidance Route", 1.35, 85, 0.25, 9.5, 0.13),
+    ("fuel", "Fuel Efficient Route", 1.22, 65, 1.0, 12.0, -0.13),
+]
+
+
 def route_options(origin: str, destination: str):
     a, b = coords(origin), coords(destination)
     straight = haversine(a, b)
-    return [
-        {"key": "shortest", "name": "Shortest Route", "distance_km": round(straight * 1.18, 2),
-         "duration_min": round(straight * 1.18 / 80 * 60), "path": _path(a, b, 0.03)},
-        {"key": "alt", "name": "Alternative Route 2", "distance_km": round(straight * 1.30, 2),
-         "duration_min": round(straight * 1.30 / 78 * 60), "path": _path(a, b, -0.12)},
-    ]
+    out = []
+    for key, name, factor, speed, sens, kmpl, bow in ROUTE_TYPES:
+        km = straight * factor
+        out.append({"key": key, "name": name, "distance_km": round(km, 2), "duration_min": round(km / speed * 60),
+                    "traffic_sensitivity": sens, "fuel_l": round(km / kmpl, 1), "path": _path(a, b, bow)})
+    return out
 
 
 def position_at(path, progress):

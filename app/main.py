@@ -4,6 +4,7 @@ traffic-aware ETA, route optimisation and live GPS over WebSockets."""
 import asyncio
 import os
 import secrets
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Optional
@@ -17,12 +18,7 @@ from . import db, geo
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOKENS: dict = {}
-TRAFFIC = {
-    "normal": {"label": "Normal Traffic", "extra": 0.0},
-    "moderate": {"label": "Moderate Traffic", "extra": 0.2},
-    "heavy": {"label": "Heavy Traffic", "extra": 0.45},
-    "accident": {"label": "Accident / Road Block", "extra": 0.7},
-}
+TRAFFIC = geo.TRAFFIC
 
 
 # ---------------------------------------------------------------- startup
@@ -31,9 +27,7 @@ def seed():
     for u, p, n, r in [("admin", "admin123", "FleetFlow System Admin", "admin"),
                        ("manager", "manager123", "Meera Manager", "manager"),
                        ("dispatcher", "dispatcher123", "Dev Dispatcher", "dispatcher")]:
-        if db.query("SELECT id FROM users WHERE username=?", (u,), one=True):
-            db.execute("UPDATE users SET password_hash=?, role=? WHERE username=?", (db.hash_pw(p), r, u))
-        else:
+        if not db.query("SELECT id FROM users WHERE username=?", (u,), one=True):
             db.execute("INSERT INTO users(username,password_hash,full_name,role) VALUES(?,?,?,?)",
                        (u, db.hash_pw(p), n, r))
     if db.query("SELECT id FROM vehicles LIMIT 1"):
@@ -66,9 +60,11 @@ def seed():
 @asynccontextmanager
 async def lifespan(_app):
     db.init_db()
-    seed()
     m3.init()
+    m5.init()
+    seed()
     m3.seed()
+    m5.seed()
     task = None if os.getenv("FLEETFLOW_USE_CELERY") else asyncio.create_task(m3.scheduler())
     yield
     if task:
@@ -82,7 +78,7 @@ app.mount("/static", StaticFiles(directory=os.path.join(BASE, "static")), name="
 # ---------------------------------------------------------------- auth
 def current_user(authorization: Optional[str] = Header(None)):
     user = TOKENS.get((authorization or "").replace("Bearer ", ""))
-    if not user:
+    if not user or user.get("exp", 1e18) < time.time():
         raise HTTPException(401, "Please log in again")
     return user
 
@@ -102,11 +98,12 @@ class LoginIn(BaseModel):
 
 @app.post("/api/login")
 def login(body: LoginIn):
-    u = db.query("SELECT * FROM users WHERE username=?", (body.username.strip(),), one=True)
-    if not u or u["password_hash"] != db.hash_pw(body.password):
+    u = db.query("SELECT * FROM users WHERE lower(username)=?", (body.username.strip().lower(),), one=True)
+    if not u or not db.verify_pw(body.password, u["password_hash"]):
         raise HTTPException(401, "Wrong username or password")
     token = secrets.token_hex(16)
-    TOKENS[token] = {"id": u["id"], "username": u["username"], "role": u["role"], "full_name": u["full_name"]}
+    TOKENS[token] = {"id": u["id"], "username": u["username"], "role": u["role"], "full_name": u["full_name"],
+                      "exp": time.time() + 12 * 3600}          # sessions last 12 hours
     return {"token": token, "user": TOKENS[token]}
 
 
@@ -141,7 +138,7 @@ def recalc_eta(sid, route=None, traffic=None, departure=None):
     departure = departure or s["pickup_time"]
     opts = geo.route_options(s["origin"], s["destination"])
     opt = next((o for o in opts if o["key"] == route), opts[0])
-    minutes = opt["duration_min"] * (1 + TRAFFIC[traffic]["extra"])
+    minutes = opt["duration_min"] * (1 + TRAFFIC[traffic]["extra"] * opt.get("traffic_sensitivity", 1))
     eta = (datetime.fromisoformat(departure) + timedelta(minutes=minutes)).isoformat()
     db.execute("UPDATE shipments SET route_choice=?, traffic=?, pickup_time=?, eta=? WHERE id=?",
                (route, traffic, departure, eta, sid))
@@ -158,13 +155,19 @@ def apply_progress(sid, progress):
 
 def set_status(sid, status):
     s = ship_full(sid)
-    if status == "In Transit":
+    if status == "In Transit" and s["status"] == "Delayed":          # delayed shipment resumes
+        db.execute("UPDATE shipments SET status='In Transit' WHERE id=?", (sid,))
+    elif status == "In Transit":
         if not s["vehicle_id"]:
             raise HTTPException(400, "Assign a vehicle (Trip Scheduling) before starting this shipment")
         db.execute("UPDATE shipments SET status='In Transit', progress=0 WHERE id=?", (sid,))
         db.execute("UPDATE vehicles SET status='On Trip' WHERE id=?", (s["vehicle_id"],))
         db.execute("UPDATE trips SET status='In Progress' WHERE shipment_id=? AND status='Scheduled'", (sid,))
         apply_progress(sid, 0)
+    elif status == "Delayed":
+        if s["status"] != "In Transit":
+            raise HTTPException(400, "Only an In Transit shipment can be marked Delayed")
+        db.execute("UPDATE shipments SET status='Delayed' WHERE id=?", (sid,))
     elif status in ("Delivered", "Cancelled"):
         if status == "Delivered":
             apply_progress(sid, 100)
@@ -192,7 +195,8 @@ def list_shipments(status: Optional[str] = None, user=Depends(current_user)):
              LEFT JOIN vehicles v ON v.id=s.vehicle_id LEFT JOIN drivers d ON d.id=s.driver_id"""
     args = ()
     if status:
-        sql, args = sql + " WHERE s.status=?", (status,)
+        names = [x.strip() for x in status.split(",")]
+        sql, args = sql + " WHERE s.status IN (%s)" % ",".join("?" * len(names)), tuple(names)
     return db.query(sql + " ORDER BY s.id DESC", args)
 
 
@@ -217,6 +221,7 @@ def create_shipment(body: ShipmentIn, user=Depends(roles("admin", "manager", "di
 
 @app.get("/api/shipments/{sid}")
 def shipment_detail(sid: int, user=Depends(current_user)):
+    m5.enforce_driver_owns(user, sid)
     s = ship_full(sid)
     route, opts = chosen_route(s)
     s["options"] = opts
@@ -230,6 +235,7 @@ class StatusIn(BaseModel):
 
 @app.post("/api/shipments/{sid}/status")
 async def change_status(sid: int, body: StatusIn, user=Depends(current_user)):
+    m5.enforce_driver_status(user, sid, body.status)
     set_status(sid, body.status)
     await broadcast(sid)
     return ship_full(sid)
@@ -243,7 +249,7 @@ class EtaIn(BaseModel):
 
 @app.post("/api/shipments/{sid}/eta")
 def save_eta(sid: int, body: EtaIn, user=Depends(current_user)):
-    if body.traffic not in TRAFFIC or body.route not in ("shortest", "alt"):
+    if body.traffic not in TRAFFIC or body.route not in ("shortest", "fastest", "avoid", "fuel"):
         raise HTTPException(400, "Invalid route or traffic option")
     recalc_eta(sid, body.route, body.traffic, body.departure)
     return ship_full(sid)
@@ -256,7 +262,7 @@ class LocationIn(BaseModel):
 @app.post("/api/shipments/{sid}/location")
 async def update_location(sid: int, body: LocationIn, user=Depends(current_user)):
     s = ship_full(sid)
-    if s["status"] != "In Transit":
+    if s["status"] not in ("In Transit", "Delayed"):
         raise HTTPException(400, "Shipment is not In Transit")
     apply_progress(sid, min(100.0, body.progress))
     if body.progress >= 100:
@@ -309,22 +315,20 @@ class UserIn(BaseModel):
     password: str
     full_name: str
     role: str
+    driver_id: Optional[int] = None
+    email: str = ""
+    phone: str = ""
 
 
 @app.get("/api/users")
 def users(user=Depends(roles("admin"))):
-    return db.query("SELECT id,username,full_name,role FROM users ORDER BY id")
+    return db.query("""SELECT u.id,u.username,u.full_name,u.role,p.email,p.phone,p.driver_id FROM users u
+                       LEFT JOIN user_profiles p ON p.user_id=u.id ORDER BY u.id""")
 
 
 @app.post("/api/users")
 def add_user(body: UserIn, user=Depends(roles("admin"))):
-    if body.role not in ("admin", "manager", "dispatcher"):
-        raise HTTPException(400, "Role must be admin, manager or dispatcher")
-    if db.query("SELECT id FROM users WHERE username=?", (body.username,), one=True):
-        raise HTTPException(400, "Username already taken")
-    db.execute("INSERT INTO users(username,password_hash,full_name,role) VALUES(?,?,?,?)",
-               (body.username, db.hash_pw(body.password), body.full_name, body.role))
-    return {"ok": True}
+    return m5.create_account(body)
 
 
 # ---------------------------------------------------------------- trips
@@ -393,7 +397,7 @@ def dashboard(user=Depends(current_user)):
     n = lambda sql: db.query(sql, one=True)["n"]
     return {
         "shipments": n("SELECT COUNT(*) AS n FROM shipments"),
-        "in_transit": n("SELECT COUNT(*) AS n FROM shipments WHERE status='In Transit'"),
+        "in_transit": n("SELECT COUNT(*) AS n FROM shipments WHERE status IN ('In Transit','Delayed')"),
         "delivered": n("SELECT COUNT(*) AS n FROM shipments WHERE status='Delivered'"),
         "vehicles_free": n("SELECT COUNT(*) AS n FROM vehicles WHERE status='Available'"),
         "vehicles": n("SELECT COUNT(*) AS n FROM vehicles"),
@@ -406,7 +410,7 @@ def dashboard(user=Depends(current_user)):
 def optimize(vid: int, user=Depends(current_user)):
     """Greedy nearest-stop ordering (a delivery only after its pickup)."""
     v = db.query("SELECT * FROM vehicles WHERE id=?", (vid,), one=True)
-    ships = db.query("SELECT * FROM shipments WHERE vehicle_id=? AND status IN ('Assigned','In Transit')", (vid,))
+    ships = db.query("SELECT * FROM shipments WHERE vehicle_id=? AND status IN ('Assigned','In Transit','Delayed')", (vid,))
     if not v or not ships:
         raise HTTPException(404, "This vehicle has no active shipments to optimise")
     pending = []
@@ -414,7 +418,7 @@ def optimize(vid: int, user=Depends(current_user)):
         if s["status"] == "Assigned":
             pending.append(("Pickup", s, s["origin"]))
         pending.append(("Delivery", s, s["destination"]))
-    picked = {s["id"] for s in ships if s["status"] == "In Transit"}
+    picked = {s["id"] for s in ships if s["status"] != "Assigned"}
     naive = [(k, s, n) for (k, s, n) in pending]
     cur = (v["lat"], v["lng"]) if v["lat"] else geo.coords(ships[0]["origin"])
     start = cur
@@ -502,3 +506,7 @@ app.include_router(m3.router)
 from . import m4  # noqa: E402
 
 m4.install(app)
+
+from . import m5  # noqa: E402
+
+m5.install(app)

@@ -13,7 +13,8 @@ Notes
 - Redis is not included on the free plan, so background jobs run with the built-in scheduler (same jobs as Celery).
 - Live GPS (WebSocket) works over `wss://` automatically. Run the simulator against the public URL with:
   `set FLEETFLOW_URL=https://your-url.onrender.com` then `python simulate.py` (PowerShell: `$env:FLEETFLOW_URL="https://..."`).
-- Change the default demo passwords before using real data.
+- Change the default demo passwords before using real data (Account Settings, or Administrator reset).
+- Optional real email: add `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` as environment variables in the Render dashboard. Optional real SMS: `TWILIO_SID`, `TWILIO_TOKEN`, `TWILIO_FROM`.
 
 ## Option 2 – Docker Compose on any server or VM (AWS EC2 / Azure VM)
 ```

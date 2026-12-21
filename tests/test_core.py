@@ -76,8 +76,12 @@ def test_location_update_needs_in_transit(client, admin, vehicle):
 def test_route_options(client, admin):
     s = make_shipment(client, admin)
     d = client.get(f"/api/shipments/{s['id']}", headers=admin).json()
-    short, alt = d["options"]
-    assert short["distance_km"] < alt["distance_km"] and len(short["path"]) > 10
+    by = {o["key"]: o for o in d["options"]}
+    assert set(by) == {"shortest", "fastest", "avoid", "fuel"}
+    assert by["shortest"]["distance_km"] == min(o["distance_km"] for o in by.values())      # shortest = least distance
+    assert by["fastest"]["duration_min"] == min(o["duration_min"] for o in by.values())     # fastest = least time
+    assert by["fuel"]["fuel_l"] == min(o["fuel_l"] for o in by.values())                    # fuel efficient = least fuel
+    assert by["avoid"]["traffic_sensitivity"] < 1 and len(by["shortest"]["path"]) > 10
     assert set(d["traffic_table"]) == {"normal", "moderate", "heavy", "accident"}
 
 

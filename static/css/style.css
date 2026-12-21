@@ -82,3 +82,12 @@ td select{padding:6px 8px;width:auto}
   .thead{flex-direction:column;align-items:flex-start}.tpage{padding:14px}
 }
 @media(max-width:600px){.row2,.opts,.stats{grid-template-columns:1fr}.charts{grid-template-columns:1fr}.kpis{grid-template-columns:1fr 1fr}.btnrow .btn{flex:1}}
+
+/* final milestone */
+.b-delayed,.b-needs-attention,.b-failed{background:#fde4e8;color:#b4233a}.b-passed{background:#dcf6ea;color:#0b7a50}
+.b-administrator,.b-admin{background:#0e1a2b;color:#fff}.b-fleet-manager,.b-manager{background:#e3ecff;color:#1d4ed8}.b-dispatcher{background:#fff0dc;color:#c25400}.b-driver{background:#dcf6ea;color:#0b7a50}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;margin:6px 0}.checks label{display:flex;gap:8px;align-items:center;font-weight:600;margin:0;font-size:13px}.checks input{width:auto}
+.tabs{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}.tab{background:#fff;border:1px solid var(--line);padding:9px 18px;border-radius:99px;cursor:pointer;font-weight:700;color:var(--mute)}.tab.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.perm li{margin:6px 0}.perm{padding-left:18px;margin:8px 0 0}.nrow{padding:12px 0;border-bottom:1px solid var(--line)}.nrow.unread b{color:var(--or)}
+td.btnrow{display:table-cell!important;white-space:nowrap}td.btnrow .btn{margin-right:6px}
+.btn:disabled{background:#cfd6e0;color:#fff;cursor:default;filter:none}.btn.ghost:disabled{background:#f2f4f8;color:#9aa5b5}
