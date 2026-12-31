@@ -1,0 +1,47 @@
+# Full production-style stack: web app + Redis + Celery worker + Celery beat.
+#   docker compose up --build            -> app on http://localhost:8000
+#   docker compose --profile sim up      -> also starts the GPS simulator
+x-app: &app
+  build: .
+  image: fleetflow:latest
+  environment: &env
+    FLEETFLOW_DB: /data/fleetflow_m2.db
+    FLEETFLOW_USE_CELERY: "1"
+    CELERY_BROKER_URL: redis://redis:6379/0
+  volumes:
+    - fleetflow-data:/data
+  depends_on:
+    - redis
+
+services:
+  web:
+    <<: *app
+    ports:
+      - "8000:8000"
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+  worker:
+    <<: *app
+    command: celery -A app.celery_app worker --loglevel=info
+    depends_on:
+      - web
+      - redis
+  beat:
+    <<: *app
+    command: celery -A app.celery_app beat --loglevel=info -s /tmp/celerybeat-schedule
+    depends_on:
+      - web
+      - redis
+  simulator:
+    <<: *app
+    profiles: ["sim"]
+    command: python simulate.py
+    environment:
+      <<: *env
+      FLEETFLOW_URL: http://web:8000
+    depends_on:
+      - web
+
+volumes:
+  fleetflow-data:
